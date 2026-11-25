@@ -25,6 +25,8 @@ struct SceneMain: App {
                 .environmentObject(store)
                 .environmentObject(restorer)
                 .environmentObject(prefs)
+                // Niente barre di scorrimento: con «Mostra sempre» toglievano spazio e gli elenchi cambiavano larghezza.
+                .scrollIndicators(.never)
         }
         .defaultSize(width: 760, height: 480)
         // Il contenuto decide solo la misura minima: altrimenti al primo avvio la finestra si
@@ -43,6 +45,7 @@ struct SceneMain: App {
 
         Settings {
             SettingsView().environmentObject(prefs)
+                .scrollIndicators(.never)
         }
     }
 }

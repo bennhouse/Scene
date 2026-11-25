@@ -698,6 +698,8 @@ struct TitleEditor: View {
         }
         .tone(.primary)
         .padding(.leading, 6)
+        // Misura fissa (minima = massima) in tutti e due gli stati.
+        .fixedSize()
     }
 }
 
@@ -828,6 +830,7 @@ final class WindowHelperView: NSView {
         guard let w = window else { return }
         // Sempre in primo piano (vedi WindowLevel).
         WindowLevel.attach(w)
+        TrailingToolbar.attach(w)
         if Shared.firstLaunch {
             Shared.firstLaunch = false
             let visible = (w.screen ?? NSScreen.main)?.visibleFrame ?? .zero
@@ -838,6 +841,46 @@ final class WindowHelperView: NSView {
     }
 }
 
+
+/// Icone della barra ancorate al bordo destro, indipendenti dal titolo della scena.
+/// Il titolo della finestra (vuoto) teneva lo spazio tra il nome e le icone, ma con una larghezza
+/// minima di circa 160 pt: appena il nome si allargava (per esempio entrando in modifica) l'ultima
+/// icona finiva nel menu delle voci nascoste e le altre si spostavano. Qui il titolo è nascosto e
+/// uno spazio flessibile di AppKit, sempre subito dopo il nome, spinge le icone a destra; le icone
+/// si riducono solo quando non c'è davvero più posto.
+@MainActor
+enum TrailingToolbar {
+    private static var observers: [NSObjectProtocol] = []
+    private static var titleObserver: NSKeyValueObservation?
+
+    static func attach(_ w: NSWindow) {
+        guard titleObserver == nil else { return }
+        w.titleVisibility = .hidden
+        // SwiftUI rimette il titolo a ogni aggiornamento della barra.
+        titleObserver = w.observe(\.titleVisibility, options: [.new]) { w, _ in
+            if w.titleVisibility != .hidden { w.titleVisibility = .hidden }
+        }
+        let nc = NotificationCenter.default
+        for name in [NSToolbar.willAddItemNotification, NSToolbar.didRemoveItemNotification] {
+            observers.append(nc.addObserver(forName: name, object: nil, queue: nil) { [weak w] note in
+                guard let w, (note.object as? NSToolbar) === w.toolbar else { return }
+                // Dopo che SwiftUI ha finito di cambiare le voci, nello stesso giro del ciclo.
+                RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { ensureSpace(w) } }
+            })
+        }
+        ensureSpace(w)
+        DispatchQueue.main.async { ensureSpace(w) }
+    }
+
+    private static func ensureSpace(_ w: NSWindow) {
+        guard let tb = w.toolbar, !tb.items.isEmpty else { return }
+        let ids = tb.items.map(\.itemIdentifier)
+        if ids.count > 1 && ids[1] == .flexibleSpace && ids.filter({ $0 == .flexibleSpace }).count == 1 { return }
+        // Toglie gli spazi fuori posto (dall'ultimo, così gli indici restano validi) e lo rimette dopo il nome.
+        for (i, id) in ids.enumerated().reversed() where id == .flexibleSpace { tb.removeItem(at: i) }
+        tb.insertItem(withItemIdentifier: .flexibleSpace, at: min(1, tb.items.count))
+    }
+}
 
 /// Voce di NSMenu che esegue una chiusura (tiene in vita sé stessa come target della voce).
 final class MenuAction: NSObject {

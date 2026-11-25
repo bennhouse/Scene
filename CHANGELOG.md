@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- No scroll bars in lists (with "Always show" they took space and changed the lists' width).
+- The buttons in the title bar stay anchored to the right edge: clicking the scene name to rename it, or switching to a scene with a longer name, no longer moves them. They give way only when the window is really too narrow.
+
 ## 1.1.3
 
 - Apps that draw their panels as separate windows (Lightroom Classic) are saved as one window: restoring no longer shrinks the main window or keeps reopening the app looking for the panels. Scenes saved earlier are cleaned up automatically.
