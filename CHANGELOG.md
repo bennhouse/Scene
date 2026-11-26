@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New icon, redrawn with the rest of the suite from one shared design (same glass parts, light, shadows and safe area on every icon).
 - No scroll bars in lists (with "Always show" they took space and changed the lists' width).
 - The buttons in the title bar stay anchored to the right edge: clicking the scene name to rename it, or switching to a scene with a longer name, no longer moves them. They give way only when the window is really too narrow.
 
