@@ -117,9 +117,9 @@ enum WindowLevel {
         update()
     }
 
-    /// Il clic è nella barra del titolo e degli strumenti (sopra il contenuto)?
+    /// Il clic è nella barra in alto (40 pt, al posto della barra del titolo)?
     private static func isTitleBar(_ e: NSEvent, in w: NSWindow) -> Bool {
-        e.locationInWindow.y >= w.contentLayoutRect.maxY
+        e.locationInWindow.y >= w.frame.height - WindowChrome.barHeight
     }
 
     /// Finestra normale finché il pulsante del mouse resta premuto (macOS gestisce il
@@ -153,8 +153,8 @@ enum WindowLevel {
     }
 }
 
-/// Schermata di benvenuto con l'elenco dei permessi e un pulsante per chiederli tutti.
-struct WelcomeView: View {
+/// Schermata di benvenuto (pannello popup Reeder, §3/§14) con l'elenco dei permessi.
+struct WelcomePopup: View {
     let onDone: () -> Void
 
     @State private var ax = Permissions.accessibility
@@ -165,62 +165,69 @@ struct WelcomeView: View {
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        // Compatta: deve stare nella finestra al primo avvio (760×480) senza allungarla.
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Welcome to Scene").font(.title3.weight(.semibold))
-                    Text("Scene needs a few permissions to read, open and move your windows. Allow them now, so macOS doesn't ask in the middle of a restore.")
-                        .font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+        PopupOverlay(title: "Welcome to Scene", maxWidth: 500, onClose: finish) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Scene needs a few permissions to read, open and move your windows. Allow them now, so macOS doesn't ask in the middle of a restore.")
+                    .font(.system(size: TypeScale.body))
+                    .foregroundStyle(Color.soft)
+                    .fixedSize(horizontal: false, vertical: true)
 
-            VStack(spacing: 0) {
-                row("accessibility", "Accessibility",
-                    "Read, move and close windows, and switch desktops. Required.",
-                    ax) { Permissions.openAccessibilitySettings() }
-                Divider()
-                row("folder", "Finder", "Read which folder each Finder window shows.", finder) {
-                    Task { finder = await offMain { Permissions.automation(Scripting.finder, ask: true) } }
-                }
-                ForEach(Permissions.browsers) { b in
-                    if browsers[b.id] != .notInstalled {
-                        Divider()
-                        row("globe", b.name, "Read and reopen tabs.", browsers[b.id] ?? .notAsked) {
-                            Task { await askBrowser(b.id) }
+                Hairline()
+
+                ScrollView {
+                    VStack(spacing: 0) {
+                        row("accessibility", "Accessibility",
+                            "Read, move and close windows, and switch desktops. Required.",
+                            ax) { Permissions.openAccessibilitySettings() }
+                        Hairline()
+                        row("folder", "Finder", "Read which folder each Finder window shows.", finder) {
+                            Task { finder = await offMain { Permissions.automation(Scripting.finder, ask: true) } }
+                        }
+                        ForEach(Permissions.browsers) { b in
+                            if browsers[b.id] != .notInstalled {
+                                Hairline()
+                                row("globe", b.name, "Read and reopen tabs.", browsers[b.id] ?? .notAsked) {
+                                    Task { await askBrowser(b.id) }
+                                }
+                            }
+                        }
+                        Hairline()
+                        row("doc.on.doc", "Desktop, Documents and Downloads",
+                            "Check that the documents in a scene still exist.", folders) {
+                            Task { await askFolders() }
                         }
                     }
+                    .overlayScroller()
                 }
-                Divider()
-                row("doc.on.doc", "Desktop, Documents and Downloads",
-                    "Check that the documents in a scene still exist.", folders) {
-                    Task { await askFolders() }
-                }
-            }
-            .padding(.horizontal, 12)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary.opacity(0.5)))
-
-            Text("Firefox and other apps need nothing more than Accessibility. You can open this window again from the Scene menu.")
-                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxHeight: 230)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack {
-                Spacer()
-                Button(allGranted ? "Done" : "Not Now") { finish() }
-                    .keyboardShortcut(allGranted ? .defaultAction : .cancelAction)
-                if !allGranted {
-                    Button("Allow All") { Task { await allowAll() } }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(asking)
+                Hairline()
+
+                Text("Firefox and other apps need nothing more than Accessibility. You can open this window again from the Scene menu.")
+                    .font(.system(size: TypeScale.small))
+                    .foregroundStyle(Color.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    if allGranted {
+                        RaisedButton(title: "Done", action: finish)
+                            .keyboardShortcut(.defaultAction)
+                    } else {
+                        QuietButton(title: "Not Now", action: finish)
+                        if asking {
+                            Spinner(size: 11)
+                        }
+                        RaisedButton(title: "Allow All") { Task { await allowAll() } }
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(asking)
+                    }
                 }
             }
+            .onAppear(perform: refresh)
+            .onReceive(timer) { _ in refresh() }
         }
-        .padding(18)
-        .frame(width: 480)
-        .onAppear(perform: refresh)
-        .onReceive(timer) { _ in refresh() }
     }
 
     private var allGranted: Bool {
@@ -232,31 +239,40 @@ struct WelcomeView: View {
     private func row(_ symbol: String, _ title: String, _ detail: String, _ state: Permissions.State,
                      action: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 15)).frame(width: 22).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 1) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Color.quiet)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(stateNote(state) ?? detail).font(.caption).foregroundStyle(.secondary)
+                    .font(.system(size: TypeScale.body, weight: .medium))
+                    .foregroundStyle(Color.strong)
+                Text(stateNote(state) ?? detail)
+                    .font(.system(size: TypeScale.small))
+                    .foregroundStyle(Color.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 8)
             switch state {
             case .granted:
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.system(size: 16))
+                CardboardDot(symbol: "checkmark", tone: .teal, size: 18)
+                    .accessibilityLabel("Granted")
             case .denied:
-                Button("Open Settings") {
+                QuietButton(title: "Open Settings", size: TypeScale.small) {
                     WindowLevel.lowerUntilReactivated()
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
-                }.controlSize(.small)
+                }
             default:
-                Button("Allow", action: action).controlSize(.small).disabled(asking)
+                QuietButton(title: "Allow", size: TypeScale.small, action: action)
+                    .disabled(asking)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
     }
 
     private func stateNote(_ s: Permissions.State) -> String? {
         switch s {
-        case .denied: return "Turned off. Turn it on in System Settings › Privacy & Security › Automation."
+        case .denied: return "Turned off. Turn it on in System Settings > Privacy & Security > Automation."
         case .appNotRunning: return "Opens the app in the background to ask, then closes it again."
         default: return nil
         }

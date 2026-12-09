@@ -43,6 +43,7 @@ enum CLI {
         if let dir = value("--snapshot") {
             // Fotografa la finestra di Scene attiva e non attiva (per controllare i colori).
             if args.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            else if args.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             NSApp.activate(ignoringOtherApps: true)
             try? await Task.sleep(nanoseconds: 800_000_000)
@@ -104,6 +105,10 @@ private func snapshot(to path: String) {
           let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else { return }
     frameView.cacheDisplay(in: frameView.bounds, to: rep)
     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    if let img = windowImage(w.windowNumber) {
+        try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: path.replacingOccurrences(of: ".png", with: "-screen.png")))
+    }
     // Anche il foglio aperto sopra la finestra, se c'è (es. la schermata dei permessi).
     if let sheet = w.attachedSheet, let v = sheet.contentView?.superview,
        let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
@@ -111,6 +116,14 @@ private func snapshot(to path: String) {
         try? r.representation(using: .png, properties: [:])?
             .write(to: URL(fileURLWithPath: path.replacingOccurrences(of: ".png", with: "-sheet.png")))
     }
+}
+
+private func windowImage(_ windowNumber: Int) -> CGImage? {
+    typealias Fn = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    guard let h = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY),
+          let sym = dlsym(h, "CGWindowListCreateImage") else { return nil }
+    let fn = unsafeBitCast(sym, to: Fn.self)
+    return fn(.null, 1 << 3, UInt32(windowNumber), 1 | (1 << 3))?.takeRetainedValue()
 }
 
 /// Test della mappatura tra configurazioni (topologia simulata: non serve staccare il monitor).

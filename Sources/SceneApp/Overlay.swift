@@ -67,7 +67,11 @@ final class ProgressOverlay {
             let left = 3 - count
             hintLabel.stringValue = "\(dots)  Press Esc \(left) more time\(left == 1 ? "" : "s") to stop"
         }
-        hintLabel.textColor = .systemOrange
+        hintLabel.textColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 0xEF / 255.0, green: 0xD3 / 255.0, blue: 0xBC / 255.0, alpha: 1)
+                : NSColor(srgbRed: 0x8A / 255.0, green: 0x4C / 255.0, blue: 0x22 / 255.0, alpha: 1)
+        }
         let until = Date().addingTimeInterval(2)
         escapeUntil = until
         guard count < 3 else { return }

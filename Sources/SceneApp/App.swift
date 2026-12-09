@@ -8,15 +8,7 @@ struct SceneMain: App {
     @ObservedObject private var prefs = Prefs.shared
 
     init() {
-        // Barra laterale stretta alla prima apertura. Si scrive solo se manca: appena l'utente
-        // la ridimensiona, SwiftUI salva la sua larghezza con la stessa chiave e vale quella.
-        let key = "NSSplitView Subview Frames main, SidebarNavigationSplitView"
-        let d = UserDefaults.standard
-        Shared.firstLaunch = d.object(forKey: "NSWindow Frame main") == nil
-        if d.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?[key] == nil {
-            d.set(["0.000000, 0.000000, 200.000000, 540.000000, NO, NO",
-                   "201.000000, 0.000000, 659.000000, 540.000000, NO, NO"], forKey: key)
-        }
+        Shared.firstLaunch = UserDefaults.standard.object(forKey: "NSWindow Frame main") == nil
     }
 
     var body: some SwiftUI.Scene {
@@ -25,14 +17,12 @@ struct SceneMain: App {
                 .environmentObject(store)
                 .environmentObject(restorer)
                 .environmentObject(prefs)
-                // Niente barre di scorrimento: con «Mostra sempre» toglievano spazio e gli elenchi cambiavano larghezza.
-                .scrollIndicators(.never)
         }
-        .defaultSize(width: 760, height: 480)
+        .defaultSize(width: 840, height: 540)
+        .windowStyle(.hiddenTitleBar)
         // Il contenuto decide solo la misura minima: altrimenti al primo avvio la finestra si
         // allunga fino all'altezza di tutto l'elenco delle finestre della scena.
         .windowResizability(.contentMinSize)
-        .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Permissions…") { NotificationCenter.default.post(name: .showWelcome, object: nil) }
@@ -44,8 +34,10 @@ struct SceneMain: App {
         }
 
         Settings {
-            SettingsView().environmentObject(prefs)
-                .scrollIndicators(.never)
+            SettingsView()
+                .environmentObject(prefs)
+                .tint(.primary)
+                .focusEffectDisabled()
         }
     }
 }
@@ -71,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         NSApp.setActivationPolicy(.regular)   // icona nel Dock, nessuna voce nella menubar
+        ClickAway.install()
         if CLI.args.count > 1 {
             Task { @MainActor in await CLI.run(store: Shared.store, restorer: Shared.restorer) }
         } else if !AX.isTrusted && UserDefaults.standard.bool(forKey: Permissions.welcomeKey) {

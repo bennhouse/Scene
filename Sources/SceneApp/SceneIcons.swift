@@ -30,20 +30,22 @@ enum SceneIcons {
     }
 }
 
-/// Icona di una scena: solo il simbolo, dello stesso colore del testo.
+/// Icona di una scena: solo il simbolo, nello stile neutro della suite.
 struct SceneIconView: View {
     let icon: String?
     var size: CGFloat = 22
+    var color: Color = .strong
 
     var body: some View {
         Image(systemName: icon ?? SceneIcons.defaultIcon)
+            .symbolRenderingMode(.monochrome)
             .font(.system(size: size * 0.72, weight: .medium))
-            .tone(.primary)
+            .foregroundStyle(color)
             .frame(width: size, height: size)
     }
 }
 
-/// Selettore dell'icona: una griglia compatta, senza scorrimento.
+/// Selettore dell'icona in stile Reeder: griglia compatta su `page`, stato attivo neutro (§2).
 struct IconPicker: View {
     let icon: String?
     let onChange: (String) -> Void
@@ -58,22 +60,27 @@ struct IconPicker: View {
         LazyVGrid(columns: columns, spacing: Self.gap) {
             ForEach(SceneIcons.available, id: \.self) { name in
                 let selected = name == current
-                // Selezionata: fondo grigio tenue; al passaggio del mouse, ancora più tenue.
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.primary.opacity(selected ? 0.14 : (hovered == name ? 0.06 : 0)))
+                let isHovered = hovered == name
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.primary.opacity(selected ? 0.12 : (isHovered ? 0.08 : 0)))
                     .overlay(
                         Image(systemName: name)
                             .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                            .tone(.primary)
+                            .foregroundStyle(selected || isHovered ? Color.strong : Color.soft)
                     )
                     .frame(width: Self.tile, height: Self.tile)
                     .contentShape(Rectangle())
-                    .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }
+                    .onHover { h in
+                        withAnimation(Motion.hover) {
+                            hovered = h ? name : (hovered == name ? nil : hovered)
+                        }
+                    }
                     .onTapGesture { onChange(name) }
                     .accessibilityLabel(name)
             }
         }
         .padding(10)
+        .background(Color.page)
         .fixedSize()
     }
 }
