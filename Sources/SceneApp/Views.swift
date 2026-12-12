@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 
 /// Misure fisse della finestra secondo "Linee guida estetica - Reeder.md".
 enum Layout {
-    static let sidebarWidth: CGFloat = 210
+    static let sidebarWidth: CGFloat = 220
+    static let sidebarMargin: CGFloat = 14
     static let footerHeight: CGFloat = 38
     static let detailMinWidth: CGFloat = 500
     static let pageMargin: CGFloat = 28
@@ -374,7 +375,7 @@ private struct SceneSidebar: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    VStack(spacing: 0) {
+                    VStack(spacing: 2) {
                         ForEach(scenes) { s in
                             SceneRow(scene: s, setup: setupIndex(s), selected: selection == s.id)
                                 .onTapGesture {
@@ -396,8 +397,9 @@ private struct SceneSidebar: View {
                                 }
                         }
                     }
-                    .padding(.top, 6)
-                    .padding(.bottom, 14)
+                    .padding(.horizontal, Layout.sidebarMargin)
+                    .padding(.top, 4)
+                    .padding(.bottom, Layout.sidebarMargin)
                     .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture { onClearSelection() }
@@ -439,12 +441,16 @@ struct SceneRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Selezione piatta, squadrata, da bordo a bordo (§2, §3): mai blu, mai ombra, mai angoli.
-        .background(selected ? Color.selection : (hover ? Color.primary.opacity(0.05) : Color.clear))
-        .contentShape(Rectangle())
+        // Selezione piatta e neutra (mai blu, mai ombra): rettangolo arrotondato (raggio 7)
+        // staccato di `sidebarMargin` da entrambi i bordi della barra laterale, come in Maintenance.
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(selected ? Color.selection : (hover ? Color.primary.opacity(0.05) : Color.clear))
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .onHover { h in withAnimation(Motion.hover) { hover = h } }
     }
 }
@@ -954,7 +960,7 @@ struct TitleEditor: View {
                     .padding(.vertical, 2)
                     .background(
                         shape.fill(Color.raised)
-                            .shadow(color: Color.shadow, radius: 3, y: 1)
+                            .shadow(color: Color.raisedShadow, radius: 3, y: 1)
                             .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
                     )
                     .onAppear { fieldWidth = Self.width(for: scene.name) }
@@ -1088,8 +1094,8 @@ private struct NamePromptPopup: View {
                 .frame(height: 36)
                 .background(
                     fieldShape.fill(Color.raised)
-                        .shadow(color: Color.shadow, radius: focused ? 3 : 1.5, y: 1)
-                        .overlay(fieldShape.strokeBorder(focused ? Color.primary.opacity(0.14) : Color.edge, lineWidth: 1))
+                        .shadow(color: Color.raisedShadow, radius: focused ? 3 : 1.5, y: 1)
+                        .overlay(fieldShape.strokeBorder(focused ? Color.primary.opacity(0.14) : Color.raisedEdge, lineWidth: 1))
                 )
 
                 HStack(spacing: 8) {
