@@ -2,6 +2,8 @@
 
 # Scene
 
+**Status:** Stable · part of [Selfmade Utilities](https://github.com/bennhouse)
+
 Scene saves the windows you have open on your Mac, including which display and which desktop (Space) each one is on, and puts them back later.
 
 ## What it saves
